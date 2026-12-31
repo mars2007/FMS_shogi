@@ -256,6 +256,7 @@
             box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
             transition: all 0.2s;
             border: 1px solid transparent;
+            touch-action: none;
         }
 
         .hand-piece:hover {
@@ -354,15 +355,24 @@
         }
 
         .drag-ghost {
-            position: absolute;
+            position: fixed;
             pointer-events: none;
             opacity: 0.9;
             font-size: 32px;
             z-index: 1000;
+            transform: translate(-50%, -50%);
             filter: drop-shadow(0 5px 15px rgba(0, 0, 0, 0.3));
         }
     </style>
-    <script src="coi-serviceworker.min.js"></script>
+    <script>
+        if ('serviceWorker' in navigator && !window.crossOriginIsolated) {
+            navigator.serviceWorker.register('./coi-serviceworker.js').then(function () {
+                window.location.reload();
+            }).catch(function (error) {
+                console.warn('COI service worker registration failed:', error);
+            });
+        }
+    </script>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 </head>
 
@@ -428,6 +438,8 @@
         var aiTimeLimit = 6000;
         var aiEngineDepth = 8;
         var dragData = { active: false, startX: 0, startY: 0, dragging: false, source: null, ghost: null, cellElement: null };
+        var suppressBoardClick = false;
+        var suppressHandClick = false;
         var externalEngineWorker = null;
         var selectedAIName = "internal";
 
@@ -518,7 +530,10 @@
             }
             $('#board').html(html + '</table>');
             $('#board td[data-r][data-c]').off('click').click(async function () {
-                if (dragData.dragging) return;
+                if (suppressBoardClick) {
+                    suppressBoardClick = false;
+                    return;
+                }
                 await handleCellClick(parseInt($(this).attr('data-r')), parseInt($(this).attr('data-c')));
             });
             updateCursorHighlight(); attachDragHandlers();
@@ -531,8 +546,13 @@
             }
             $('#sente-hand').html(hHtml(senteHand, '先手 持ち駒', 'var(--sente-color)', false));
             $('#gote-hand').html(hHtml(goteHand, '後手 持ち駒', 'var(--gote-color)', true));
+            attachHandDragHandlers();
 
             $('.hand-piece').off('click').click(function () {
+                if (suppressHandClick) {
+                    suppressHandClick = false;
+                    return;
+                }
                 var isS = $(this).parent().attr('id') === 'sente-hand';
                 if ((isS && currentTurn !== 'sente') || (!isS && currentTurn !== 'gote')) return;
                 var idx = parseInt($(this).attr('data-index'));
@@ -673,25 +693,41 @@
                 dragData.dragging = true; dragData.ghost = $('<div class="drag-ghost">' + $(dragData.cellElement).html() + '</div>').appendTo('body');
             }
             if (dragData.dragging) {
-                dragData.ghost.css({ left: ev.clientX - 20, top: ev.clientY - 20 });
+                dragData.ghost.css({ left: ev.clientX, top: ev.clientY });
                 if (e.type === 'touchmove') e.preventDefault();
             }
         };
 
         var onDragUp = async function (e) {
             if (!dragData.active) return;
-            if (dragData.dragging) {
+            var wasDragging = dragData.dragging;
+            if (wasDragging) {
                 var ev = (e.type === 'touchend') ? e.changedTouches[0] : e;
                 if (dragData.ghost) dragData.ghost.hide();
                 var el = document.elementFromPoint(ev.clientX, ev.clientY), cell = $(el).closest('td[data-r][data-c]');
                 if (dragData.ghost) dragData.ghost.remove();
                 if (cell.length) {
                     var r = parseInt(cell.attr('data-r')), c = parseInt(cell.attr('data-c'));
-                    var moves = getFilteredLegalMoves(dragData.source.r, dragData.source.c);
-                    if (moves.some(m => m.r === r && m.c === c)) await playerMove(dragData.source.r, dragData.source.c, r, c);
+                    if (dragData.source.type === 'hand') {
+                        var hand = dragData.source.owner === 'sente' ? senteHand : goteHand;
+                        if (currentTurn === dragData.source.owner && hand[dragData.source.handIndex]) {
+                            selectedHand = { handIndex: dragData.source.handIndex, piece: hand[dragData.source.handIndex] };
+                            await handleCellClick(r, c);
+                        }
+                    } else {
+                        var moves = getFilteredLegalMoves(dragData.source.r, dragData.source.c);
+                        if (moves.some(m => m.r === r && m.c === c)) await playerMove(dragData.source.r, dragData.source.c, r, c);
+                    }
                 }
             }
             dragData.active = false;
+            dragData.dragging = false;
+            if (wasDragging) {
+                suppressBoardClick = true;
+                suppressHandClick = dragData.source && dragData.source.type === 'hand';
+                setTimeout(function () { suppressBoardClick = false; }, 0);
+                setTimeout(function () { suppressHandClick = false; }, 0);
+            }
         };
 
         function attachDragHandlers() {
@@ -699,10 +735,9 @@
                 var r = parseInt($(this).attr('data-r')), c = parseInt($(this).attr('data-c'));
                 if (board[r][c] && board[r][c].owner === currentTurn) {
                     var ev = (e.type === 'touchstart') ? e.originalEvent.touches[0] : e;
-                    dragData = { active: true, startX: ev.clientX, startY: ev.clientY, source: { r, c }, cellElement: this, dragging: false };
+                    dragData = { active: true, startX: ev.clientX, startY: ev.clientY, source: { type: 'board', r, c }, cellElement: this, dragging: false };
                 }
             });
-
             document.removeEventListener('mousemove', onDragMove);
             document.removeEventListener('touchmove', onDragMove, { passive: false });
             document.removeEventListener('mouseup', onDragUp);
@@ -712,6 +747,22 @@
             document.addEventListener('touchmove', onDragMove, { passive: false });
             document.addEventListener('mouseup', onDragUp);
             document.addEventListener('touchend', onDragUp);
+        }
+
+        function attachHandDragHandlers() {
+            $('.hand-piece').off('mousedown touchstart').on('mousedown touchstart', function (e) {
+                var owner = $(this).parent().attr('id') === 'sente-hand' ? 'sente' : 'gote';
+                if (owner !== currentTurn) return;
+                var ev = (e.type === 'touchstart') ? e.originalEvent.touches[0] : e;
+                dragData = {
+                    active: true,
+                    startX: ev.clientX,
+                    startY: ev.clientY,
+                    source: { type: 'hand', owner: owner, handIndex: parseInt($(this).attr('data-index')) },
+                    cellElement: this,
+                    dragging: false
+                };
+            });
         }
 
         async function playerMove(sr, sc, dr, dc) {
@@ -760,17 +811,32 @@
             $('#loading-status').show();
 
             if (!externalEngineWorker) {
+                if (!window.crossOriginIsolated || typeof SharedArrayBuffer === 'undefined') {
+                    useInternalAIMove();
+                    return;
+                }
                 initSuishoPetite().then(() => {
                     requestSuishoPetiteMove();
                 }).catch(err => {
                     console.error(err);
-                    $('#loading-status').hide();
-                    alert("外部エンジンの起動に失敗しました。ページを再読み込みして再試行してください。\n\n詳細: " + (err && err.message ? err.message : err));
+                    useInternalAIMove();
                 });
             } else {
                 requestSuishoPetiteMove();
             }
         }
+
+        function useInternalAIMove() {
+            $('#loading-status').text('内蔵AIで考え中...');
+            setTimeout(function () {
+                var move = aiSearch(aiTimeLimit);
+                $('#loading-status').text('考え中...');
+                $('#loading-status').hide();
+                if (move) executeAIMove(move);
+                else alert('合法手がありません。対局終了です。');
+            }, 50);
+        }
+
         async function initSuishoPetite() {
             return new Promise((resolve, reject) => {
                 console.log("Initializing SuishoPetite (YaneuraOu WASM)...");
@@ -810,6 +876,14 @@
                     } else if (line === "usiok") {
                         externalEngineWorker.postMessage("setoption name Threads value " + (navigator.hardwareConcurrency || 4));
                         externalEngineWorker.postMessage("setoption name USI_Hash value 128");
+                        externalEngineWorker.postMessage("setoption name USI_OwnBook value true");
+                        externalEngineWorker.postMessage("setoption name BookFile value user_book1.db");
+                        externalEngineWorker.postMessage("setoption name BookDir value /book");
+                        externalEngineWorker.postMessage("setoption name BookOnTheFly value true");
+                        externalEngineWorker.postMessage("setoption name IgnoreBookPly value true");
+                        externalEngineWorker.postMessage("setoption name BookMoves value 999");
+                        externalEngineWorker.postMessage("setoption name BookEvalDiff value 0");
+                        externalEngineWorker.postMessage("setoption name BookDepthLimit value 0");
                         externalEngineWorker.postMessage("isready");
                     } else if (line === "readyok") {
                         clearTimeout(initTimeout);
