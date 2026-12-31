@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>将棋ゲーム - 強化版</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&family=Noto+Sans+JP:wght@400;700&display=swap"
+        rel="stylesheet">
+
+    <style>
+        :root {
+            --primary-bg: #f8f9fa;
+            --board-bg: #dec28b;
+            --cell-bg: #f9e6bc;
+            --accent-color: #2c3e50;
+            --sente-color: #2563eb;
+            --gote-color: #059669;
+            --highlight-selected: rgba(255, 235, 59, 0.6);
+            --highlight-legal: rgba(76, 175, 80, 0.4);
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        body {
+            font-family: 'Outfit', 'Noto Sans JP', sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: var(--primary-bg);
+            color: #1a202c;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            font-weight: 600;
+            font-size: 1.75rem;
+            margin: 0 0 20px 0;
+            color: var(--accent-color);
+        }
+
+        #setup {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            max-width: 450px;
+            width: 100%;
+            text-align: center;
+        }
+
+        #setup p {
+            font-weight: 600;
+            margin-top: 15px;
+            margin-bottom: 5px;
+            color: #4a5568;
+        }
+
+        #setup select,
+        #setup button {
+            width: 100%;
+            box-sizing: border-box;
+            font-size: 16px;
+            margin: 5px 0 15px 0;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            background: white;
+            transition: all 0.2s;
+        }
+
+        #setup select:focus {
+            border-color: var(--accent-color);
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(44, 62, 80, 0.1);
+        }
+
+        #start-game {
+            background-color: var(--accent-color) !important;
+            color: white !important;
+            border: none !important;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 10px !important;
+        }
+
+        #start-game:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        #turn-status {
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            padding: 12px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: var(--shadow);
+            border-left: 5px solid var(--accent-color);
+        }
+
+        #loading-status {
+            background: #fffaf0;
+            border: 1px solid #feebc8;
+            padding: 10px;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 600px;
+            display: none;
+            text-align: center;
+            color: #e67e22;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        #game-container {
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            gap: 24px;
+            padding: 10px;
+        }
+
+        @media (max-width: 900px) {
+            #game-container {
+                flex-direction: column;
+                align-items: center;
+            }
+
+            #gote-hand,
+            #sente-hand {
+                width: 100% !important;
+                max-width: 500px;
+            }
+        }
+
+        #gote-hand,
+        #sente-hand {
+            width: 140px;
+            background: var(--board-bg);
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1), var(--shadow);
+            min-height: 80px;
+            border: 2px solid rgba(0, 0, 0, 0.1);
+        }
+
+        #board {
+            background-color: var(--board-bg);
+            padding: 8px;
+            border: 10px solid #5d4037;
+            border-radius: 4px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            background-image: linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+            background-size: 20px 20px;
+            touch-action: none;
+        }
+
+        table {
+            border-collapse: separate;
+            border-spacing: 2px;
+        }
+
+        td {
+            width: 58px;
+            height: 64px;
+            text-align: center;
+            vertical-align: middle;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 32px;
+            position: relative;
+            background-color: var(--cell-bg);
+            transition: all 0.1s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4), 0 1px 2px rgba(0, 0, 0, 0.1);
+            touch-action: none;
+        }
+
+        td:hover {
+            filter: brightness(1.05);
+            transform: translateY(-1px);
+        }
+
+        @media (max-width: 600px) {
+            td {
+                width: 42px;
+                height: 46px;
+                font-size: 24px;
+            }
+
+            #board {
+                border-width: 5px;
+            }
+        }
+
+        .label-cell {
+            background: transparent !important;
+            box-shadow: none !important;
+            cursor: default !important;
+            font-size: 14px;
+            font-weight: 700;
+            color: #5d4037;
+            width: 24px;
+            height: 24px;
+        }
+
+        .label-cell:hover {
+            filter: none;
+            transform: none;
+        }
+
+        .selected {
+            background-color: var(--highlight-selected) !important;
+            box-shadow: 0 0 10px var(--highlight-selected);
+            z-index: 10;
+        }
+
+        .legal {
+            background-color: var(--highlight-legal) !important;
+        }
+
+        .legal::after {
+            content: '';
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .cursor {
+            outline: 3px solid #e53e3e;
+            outline-offset: -3px;
+        }
+
+        .hand-piece {
+            margin: 6px;
+            padding: 8px;
+            display: inline-block;
+            cursor: pointer;
+            background: #fff;
+            border-radius: 6px;
+            font-size: 26px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+
+        .hand-piece:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .selected-hand {
+            border-color: #ed8936 !important;
+            background-color: #fffaf0 !important;
+            box-shadow: 0 0 0 3px rgba(237, 137, 54, 0.2) !important;
+        }
+
+        #info {
+            width: 100%;
+            max-width: 600px;
+            margin-top: 30px;
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+        }
+
+        #evaluation {
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #4a5568;
+            font-size: 1rem;
+        }
+
+        #kifu {
+            font-family: 'Noto Sans JP', sans-serif;
+            white-space: normal;
+            overflow-x: hidden;
+            word-break: break-word;
+            font-size: 13px;
+            padding: 12px;
+            background: #edf2f7;
+            border-radius: 8px;
+            color: #4a5568;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(4px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            display: none;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 32px;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+
+        .modal-content h3 {
+            margin-top: 0;
+            font-size: 1.5rem;
+            color: var(--accent-color);
+        }
+
+        .modal-btn {
+            margin: 10px;
+            padding: 12px 24px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        #btn-promote {
+            background: var(--accent-color);
+            color: white;
+        }
+
+        #btn-no-promote {
+            background: #e2e8f0;
+            color: #4a5568;
+        }
+
+        .modal-btn:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+
+        .drag-ghost {
+            position: absolute;
+            pointer-events: none;
+            opacity: 0.9;
+            font-size: 32px;
+            z-index: 1000;
+            filter: drop-shadow(0 5px 15px rgba(0, 0, 0, 0.3));
+        }
+    </style>
+    <script src="coi-serviceworker.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+
+<body>
+    <div id="setup">
+        <h1>将棋ゲーム</h1>
+        <p style="font-size: 0.9rem; color: #718096; margin-bottom: 15px;">
+            強化版AI搭載
+        </p>
+        <p>読みの深さを選んでください</p>
+        <select id="ai-level">
+            <option value="4">depth 4 (入門)</option>
+            <option value="6">depth 6 (初級)</option>
+            <option value="8" selected>depth 8 (中級)</option>
+            <option value="10">depth 10 (上級)</option>
+            <option value="12">depth 12 (有段)</option>
+            <option value="14">depth 14 (強豪)</option>
+        </select>
+        <p>あなたの手番を選んでください</p>
+        <select id="user-side">
+            <option value="sente">先手 (あなたが先手)</option>
+            <option value="gote">後手 (PCが先手)</option>
+        </select>
+        <br>
+        <button id="start-game">ゲーム開始</button>
+    </div>
+
+    <div id="turn-status" style="display:none;">&nbsp;</div>
+    <div id="loading-status">考え中...</div>
+
+    <div id="game-container" style="display:none;">
+        <div id="gote-hand"></div>
+        <div id="board"></div>
+        <div id="sente-hand"></div>
+    </div>
+
+    <div id="info" style="display:none;">
+        <div id="evaluation">先手評価: 0 後手評価: 0</div>
+        <div id="kifu">棋譜: </div>
+    </div>
+
+    <div id="promotion-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h3>成りますか？</h3>
+            <div id="promotion-choices">
+                <button class="modal-btn" id="btn-promote">成る</button>
+                <button class="modal-btn" id="btn-no-promote">成らない</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /***** グローバル変数 *****/
+        var board = [];
+        var currentTurn = 'sente';
+        var userTurn = 'sente';
+        var selected = null;
+        var currentCursor = { r: 8, c: 4 };
+        var kifu = [];
+        var senteHand = [];
+        var goteHand = [];
+        var selectedHand = null;
+        var aiTimeLimit = 6000;
+        var aiEngineDepth = 8;
+        var dragData = { active: false, startX: 0, startY: 0, dragging: false, source: null, ghost: null, cellElement: null };
+        var externalEngineWorker = null;
+        var selectedAIName = "internal";
+
+        var pieceValues = {
+            'P': 100, 'L': 350, 'N': 400, 'S': 550, 'G': 650,
+            'B': 900, 'R': 1000, 'K': 10000,
+            // 謌宣ｧ偵・萓｡蛟､
+            'PP': 600, 'LP': 600, 'NP': 600, 'SP': 600,
+            'BP': 1100, 'RP': 1200
+        };
+
+        // 位置ボーナステーブル
+        var positionBonus = {
+            'P': [[0, 0, 0, 0, 0, 0, 0, 0, 0], [5, 5, 5, 5, 5, 5, 5, 5, 5], [10, 10, 10, 10, 10, 10, 10, 10, 10], [15, 15, 15, 20, 20, 20, 15, 15, 15], [20, 20, 20, 25, 25, 25, 20, 20, 20], [20, 20, 20, 25, 25, 25, 20, 20, 20], [15, 15, 15, 20, 20, 20, 15, 15, 15], [10, 10, 10, 10, 10, 10, 10, 10, 10], [5, 5, 5, 5, 5, 5, 5, 5, 5]],
+            'S': [[0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0], [10, 10, 10, 15, 15, 15, 10, 10, 10], [20, 20, 20, 25, 25, 25, 20, 20, 20], [25, 25, 25, 30, 30, 30, 25, 25, 25], [20, 20, 20, 25, 25, 25, 20, 20, 20], [15, 15, 15, 20, 20, 20, 15, 15, 15], [10, 10, 10, 10, 10, 10, 10, 10, 10], [5, 5, 5, 5, 5, 5, 5, 5, 5]],
+            'G': [[0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 10, 10, 10, 0, 0, 0], [10, 10, 10, 15, 15, 15, 10, 10, 10], [15, 15, 15, 20, 20, 20, 15, 15, 15], [20, 20, 20, 25, 25, 25, 20, 20, 20], [20, 20, 20, 25, 25, 25, 20, 20, 20], [15, 15, 15, 20, 20, 20, 15, 15, 15], [10, 10, 10, 15, 15, 15, 10, 10, 10], [5, 5, 10, 15, 15, 15, 10, 5, 5]]
+        };
+
+        function getPieceSymbol(piece) {
+            if (piece.type === 'P') return piece.promoted ? 'と' : '歩';
+            if (piece.type === 'L') return piece.promoted ? '成香' : '香';
+            if (piece.type === 'N') return piece.promoted ? '成桂' : '桂';
+            if (piece.type === 'S') return piece.promoted ? '成銀' : '銀';
+            if (piece.type === 'G') return '金';
+            if (piece.type === 'B') return piece.promoted ? '馬' : '角';
+            if (piece.type === 'R') return piece.promoted ? '龍' : '飛';
+            if (piece.type === 'K') return '玉';
+            return '';
+        }
+
+        function initBoard() {
+            board = Array.from({ length: 9 }, () => Array(9).fill(null));
+            // 後手
+            board[0][0] = { type: 'L', owner: 'gote', promoted: false };
+            board[0][1] = { type: 'N', owner: 'gote', promoted: false };
+            board[0][2] = { type: 'S', owner: 'gote', promoted: false };
+            board[0][3] = { type: 'G', owner: 'gote', promoted: false };
+            board[0][4] = { type: 'K', owner: 'gote', promoted: false };
+            board[0][5] = { type: 'G', owner: 'gote', promoted: false };
+            board[0][6] = { type: 'S', owner: 'gote', promoted: false };
+            board[0][7] = { type: 'N', owner: 'gote', promoted: false };
+            board[0][8] = { type: 'L', owner: 'gote', promoted: false };
+            board[1][1] = { type: 'R', owner: 'gote', promoted: false };
+            board[1][7] = { type: 'B', owner: 'gote', promoted: false };
+            for (var c = 0; c < 9; c++) board[2][c] = { type: 'P', owner: 'gote', promoted: false };
+
+            // 先手
+            board[8][0] = { type: 'L', owner: 'sente', promoted: false };
+            board[8][1] = { type: 'N', owner: 'sente', promoted: false };
+            board[8][2] = { type: 'S', owner: 'sente', promoted: false };
+            board[8][3] = { type: 'G', owner: 'sente', promoted: false };
+            board[8][4] = { type: 'K', owner: 'sente', promoted: false };
+            board[8][5] = { type: 'G', owner: 'sente', promoted: false };
+            board[8][6] = { type: 'S', owner: 'sente', promoted: false };
+            board[8][7] = { type: 'N', owner: 'sente', promoted: false };
+            board[8][8] = { type: 'L', owner: 'sente', promoted: false };
+            board[7][1] = { type: 'B', owner: 'sente', promoted: false };
+            board[7][7] = { type: 'R', owner: 'sente', promoted: false };
+            for (var c = 0; c < 9; c++) board[6][c] = { type: 'P', owner: 'sente', promoted: false };
+
+            senteHand = [];
+            goteHand = [];
+            kifu = [];
+        }
+
+        function renderBoard() {
+            var files = "987654321";
+            var ranks = "一二三四五六七八九";
+            var html = '<table>';
+            html += '<tr>';
+            for (var cHead = 0; cHead < 9; cHead++) html += `<td class="label-cell">${files[cHead]}</td>`;
+            html += '<td class="label-cell"></td>';
+            html += '</tr>';
+            for (var r = 0; r < 9; r++) {
+                html += '<tr>';
+                for (var c = 0; c < 9; c++) {
+                    var cellContent = '';
+                    if (board[r][c]) {
+                        var p = board[r][c];
+                        var pColor = (p.owner === 'sente' ? 'var(--sente-color)' : 'var(--gote-color)');
+                        var style = `color: ${pColor}; display:inline-block; transform: ${p.owner === 'sente' ? '' : 'rotate(180deg)'}; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.2));`;
+                        cellContent = `<span style="${style}">${getPieceSymbol(p)}</span>`;
+                    }
+                    html += `<td id="cell-${r}-${c}" data-r="${r}" data-c="${c}">${cellContent}</td>`;
+                }
+                html += `<td class="label-cell">${ranks[r]}</td>`;
+                html += '</tr>';
+            }
+            $('#board').html(html + '</table>');
+            $('#board td[data-r][data-c]').off('click').click(async function () {
+                if (dragData.dragging) return;
+                await handleCellClick(parseInt($(this).attr('data-r')), parseInt($(this).attr('data-c')));
+            });
+            updateCursorHighlight(); attachDragHandlers();
+        }
+
+        function renderHands() {
+            function hHtml(hand, label, color, rot) {
+                if (hand.length === 0) return `<div style="font-weight:600; font-size: 0.9rem; margin-bottom: 8px; color: #5d4037;">${label}: なし</div>`;
+                return `<div style="font-weight:600; font-size: 0.9rem; margin-bottom: 8px; color: #5d4037;">${label}:</div>` + hand.map((p, i) => `<span class="hand-piece" data-index="${i}" style="color:${color};${rot ? 'transform:rotate(180deg);display:inline-block;' : ''}">${getPieceSymbol(p)}</span>`).join('');
+            }
+            $('#sente-hand').html(hHtml(senteHand, '先手 持ち駒', 'var(--sente-color)', false));
+            $('#gote-hand').html(hHtml(goteHand, '後手 持ち駒', 'var(--gote-color)', true));
+
+            $('.hand-piece').off('click').click(function () {
+                var isS = $(this).parent().attr('id') === 'sente-hand';
+                if ((isS && currentTurn !== 'sente') || (!isS && currentTurn !== 'gote')) return;
+                var idx = parseInt($(this).attr('data-index'));
+                if (selectedHand && selectedHand.handIndex === idx) { selectedHand = null; $('.hand-piece').removeClass('selected-hand'); }
+                else { selectedHand = { handIndex: idx, piece: (isS ? senteHand : goteHand)[idx] }; $('.hand-piece').removeClass('selected-hand'); $(this).addClass('selected-hand'); }
+            });
+        }
+
+        function updateEvaluation() {
+            var sE = 0, gE = 0;
+            for (var r = 0; r < 9; r++) for (var c = 0; c < 9; c++) if (board[r][c]) {
+                var p = board[r][c];
+                var key = p.type + (p.promoted ? 'P' : '');
+                var v = pieceValues[key] || pieceValues[p.type];
+
+                // 位置ボーナス
+                if (positionBonus[p.type]) {
+                    var bonusRow = p.owner === 'sente' ? r : 8 - r;
+                    v += positionBonus[p.type][bonusRow][c];
+                }
+
+                if (p.owner === 'sente') sE += v; else gE += v;
+            }
+            senteHand.forEach(p => sE += pieceValues[p.type]); goteHand.forEach(p => gE += pieceValues[p.type]);
+
+            $('#evaluation').text(`先手評価: ${Math.round(sE / 100)}  後手評価: ${Math.round(gE / 100)}`);
+        }
+
+        function updateKifu() { $('#kifu').text('棋譜: ' + kifu.map((k, i) => (i + 1) + '. ' + k).join(' ')); }
+        function inBounds(r, c) { return r >= 0 && r < 9 && c >= 0 && c < 9; }
+        function updateTurnStatus() {
+            var status = (currentTurn === userTurn ? "あなたの手番です" : "PCが考えています");
+            if (isInCheck(board, currentTurn)) status += " (王手)";
+            $("#turn-status").text(status);
+        }
+
+        function getLegalMoves(r, c, b) {
+            b = b || board;
+            var moves = [], p = b[r][c]; if (!p) return moves;
+            var owner = p.owner, f = (owner === 'sente') ? -1 : 1;
+            function add(nr, nc) { if (inBounds(nr, nc) && (!b[nr][nc] || b[nr][nc].owner !== owner)) moves.push({ r: nr, c: nc }); }
+            function slide(dr, dc) { var nr = r + dr, nc = c + dc; while (inBounds(nr, nc)) { if (b[nr][nc]) { if (b[nr][nc].owner !== owner) moves.push({ r: nr, c: nc }); break; } moves.push({ r: nr, c: nc }); nr += dr; nc += dc; } }
+            if (p.type === 'K') { for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++) if (dr || dc) add(r + dr, c + dc); }
+            else if (p.type === 'G' || (p.promoted && ['P', 'L', 'N', 'S'].includes(p.type))) { [[-1, 0], [1, 0], [0, -1], [0, 1], [f, -1], [f, 1]].forEach(d => add(r + d[0], c + d[1])); }
+            else if (p.type === 'S') { [[f, 0], [f, -1], [f, 1], [-f, -1], [-f, 1]].forEach(d => add(r + d[0], c + d[1])); }
+            else if (p.type === 'N') { add(r + f * 2, c - 1); add(r + f * 2, c + 1); }
+            else if (p.type === 'L') slide(f, 0);
+            else if (p.type === 'P') add(r + f, c);
+            else if (p.type === 'R') { slide(-1, 0); slide(1, 0); slide(0, -1); slide(0, 1); if (p.promoted) [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(d => add(r + d[0], c + d[1])); }
+            else if (p.type === 'B') { slide(-1, -1); slide(-1, 1); slide(1, -1); slide(1, 1); if (p.promoted) [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(d => add(r + d[0], c + d[1])); }
+            return moves;
+        }
+
+        function isAttacked(b, r, c, attacker) {
+            for (var ir = 0; ir < 9; ir++) {
+                for (var ic = 0; ic < 9; ic++) {
+                    var p = b[ir][ic];
+                    if (p && p.owner === attacker) {
+                        var moves = getLegalMoves(ir, ic, b);
+                        if (moves.some(m => m.r === r && m.c === c)) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function isInCheck(b, player) {
+            var kr, kc;
+            for (var r = 0; r < 9; r++) {
+                for (var c = 0; c < 9; c++) {
+                    if (b[r][c] && b[r][c].type === 'K' && b[r][c].owner === player) { kr = r; kc = c; break; }
+                }
+                if (kr !== undefined) break;
+            }
+            if (kr === undefined) return false;
+            return isAttacked(b, kr, kc, player === 'sente' ? 'gote' : 'sente');
+        }
+
+        async function handleCellClick(r, c) {
+            currentCursor = { r, c }; updateCursorHighlight();
+            if (selectedHand) {
+                if (!board[r][c]) {
+                    if (selectedHand.piece.type === 'P' && !selectedHand.piece.promoted) {
+                        for (var ir = 0; ir < 9; ir++) {
+                            if (board[ir][c] && board[ir][c].type === 'P' && !board[ir][c].promoted && board[ir][c].owner === currentTurn) {
+                                alert("二歩は反則です。");
+                                return;
+                            }
+                        }
+                    }
+                    var p = selectedHand.piece;
+                    if ((p.type === 'P' || p.type === 'L') && (r === (currentTurn === 'sente' ? 0 : 8))) { alert("その場所には打てません。"); return; }
+                    if (p.type === 'N' && (r <= (currentTurn === 'sente' ? 1 : 6))) { alert("その場所には打てません。"); return; }
+
+                    var state = getCurrentState();
+                    var newState = applyMove(state, { type: 'drop', handIndex: selectedHand.handIndex, r, c });
+                    if (isInCheck(newState.board, currentTurn)) { alert("王手を放置する手は指せません。"); return; }
+
+                    if (p.type === 'P' && !p.promoted && isInCheck(newState.board, currentTurn === 'sente' ? 'gote' : 'sente')) {
+                        var oppMoves = generateAllMoves(newState, currentTurn === 'sente' ? 'gote' : 'sente');
+                        if (oppMoves.length === 0) { alert("打ち歩詰めは反則です。"); return; }
+                    }
+
+                    board[r][c] = selectedHand.piece;
+                    (currentTurn === 'sente' ? senteHand : goteHand).splice(selectedHand.handIndex, 1);
+                    kifu.push(getDropNotation(selectedHand.piece, r, c));
+                    selectedHand = null; $('.hand-piece').removeClass('selected-hand');
+                    finalizeTurn();
+                } else { selectedHand = null; $('.hand-piece').removeClass('selected-hand'); }
+                return;
+            }
+            if (!selected && board[r][c] && board[r][c].owner === currentTurn) {
+                selected = { r, c }; highlightLegalMoves();
+            } else if (selected) {
+                var moves = getFilteredLegalMoves(selected.r, selected.c);
+                if (moves.some(m => m.r === r && m.c === c)) {
+                    await playerMove(selected.r, selected.c, r, c);
+                }
+                selected = null; clearHighlights();
+            }
+        }
+
+        function getFilteredLegalMoves(r, c) {
+            return getLegalMoves(r, c);
+        }
+
+        $(document).keydown(async function (e) {
+            var d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+            if (d) { var nr = currentCursor.r + d[0], nc = currentCursor.c + d[1]; if (inBounds(nr, nc)) { currentCursor = { r: nr, c: nc }; updateCursorHighlight(); } e.preventDefault(); }
+            else if (e.key === "Enter") await handleCellClick(currentCursor.r, currentCursor.c);
+            else if (e.key === "Escape") { selected = null; selectedHand = null; clearHighlights(); $('.hand-piece').removeClass('selected-hand'); }
+        });
+
+        var onDragMove = function (e) {
+            if (!dragData.active) return;
+            var ev = (e.type === 'touchmove') ? e.touches[0] : e;
+            if (!dragData.dragging && Math.sqrt(Math.pow(ev.clientX - dragData.startX, 2) + Math.pow(ev.clientY - dragData.startY, 2)) > 10) {
+                dragData.dragging = true; dragData.ghost = $('<div class="drag-ghost">' + $(dragData.cellElement).html() + '</div>').appendTo('body');
+            }
+            if (dragData.dragging) {
+                dragData.ghost.css({ left: ev.clientX - 20, top: ev.clientY - 20 });
+                if (e.type === 'touchmove') e.preventDefault();
+            }
+        };
+
+        var onDragUp = async function (e) {
+            if (!dragData.active) return;
+            if (dragData.dragging) {
+                var ev = (e.type === 'touchend') ? e.changedTouches[0] : e;
+                if (dragData.ghost) dragData.ghost.hide();
+                var el = document.elementFromPoint(ev.clientX, ev.clientY), cell = $(el).closest('td[data-r][data-c]');
+                if (dragData.ghost) dragData.ghost.remove();
+                if (cell.length) {
+                    var r = parseInt(cell.attr('data-r')), c = parseInt(cell.attr('data-c'));
+                    var moves = getFilteredLegalMoves(dragData.source.r, dragData.source.c);
+                    if (moves.some(m => m.r === r && m.c === c)) await playerMove(dragData.source.r, dragData.source.c, r, c);
+                }
+            }
+            dragData.active = false;
+        };
+
+        function attachDragHandlers() {
+            $('#board td[data-r][data-c]').off('mousedown touchstart').on('mousedown touchstart', function (e) {
+                var r = parseInt($(this).attr('data-r')), c = parseInt($(this).attr('data-c'));
+                if (board[r][c] && board[r][c].owner === currentTurn) {
+                    var ev = (e.type === 'touchstart') ? e.originalEvent.touches[0] : e;
+                    dragData = { active: true, startX: ev.clientX, startY: ev.clientY, source: { r, c }, cellElement: this, dragging: false };
+                }
+            });
+
+            document.removeEventListener('mousemove', onDragMove);
+            document.removeEventListener('touchmove', onDragMove, { passive: false });
+            document.removeEventListener('mouseup', onDragUp);
+            document.removeEventListener('touchend', onDragUp);
+
+            document.addEventListener('mousemove', onDragMove);
+            document.addEventListener('touchmove', onDragMove, { passive: false });
+            document.addEventListener('mouseup', onDragUp);
+            document.addEventListener('touchend', onDragUp);
+        }
+
+        async function playerMove(sr, sc, dr, dc) {
+            var p = board[sr][sc];
+            var willPromote = false;
+            if (p.type !== 'K' && p.type !== 'G' && !p.promoted) {
+                var inZ = (p.owner === 'sente' && (sr <= 2 || dr <= 2)) || (p.owner === 'gote' && (sr >= 6 || dr >= 6));
+                if (inZ) {
+                    var f = ((p.type === 'P' || p.type === 'L') && (dr === (p.owner === 'sente' ? 0 : 8))) || (p.type === 'N' && (dr <= (p.owner === 'sente' ? 1 : 6)));
+                    willPromote = (f || await showPromotionModal());
+                }
+            }
+            var state = getCurrentState();
+            var testState = applyMove(state, { type: 'move', sr: sr, sc: sc, dr: dr, dc: dc, promote: willPromote });
+            if (isInCheck(testState.board, currentTurn)) {
+                alert("王手を放置する手は指せません。");
+                return;
+            }
+            if (board[dr][dc]) { var cap = board[dr][dc]; cap.owner = userTurn; cap.promoted = false; (userTurn === 'sente' ? senteHand : goteHand).push(cap); }
+            if (willPromote) p.promoted = true;
+            board[dr][dc] = p; board[sr][sc] = null; kifu.push(getMoveNotation(p, dr, dc)); finalizeTurn();
+        }
+
+        function finalizeTurn() {
+            renderBoard(); renderHands(); updateEvaluation(); updateKifu();
+            currentTurn = (currentTurn === 'sente' ? 'gote' : 'sente');
+            var state = getCurrentState();
+            var legalMoves = generateMovesForPlayer(state, currentTurn);
+            if (legalMoves.length === 0) {
+                if (isInCheck(board, currentTurn)) {
+                    var winner = (currentTurn === 'sente' ? '後手' : '先手');
+                    alert("詰みです。対局終了: " + winner + " の勝ちです。");
+                } else {
+                    alert("合法手がありません。対局終了です。");
+                }
+                return;
+            }
+            updateTurnStatus();
+            if (currentTurn !== userTurn) setTimeout(aiMove, 500);
+        }
+
+        function showPromotionModal() { return new Promise(res => { $("#promotion-modal").css("display", "flex"); $("#btn-promote").off("click").one("click", () => { $("#promotion-modal").hide(); res(true); }); $("#btn-no-promote").off("click").one("click", () => { $("#promotion-modal").hide(); res(false); }); }); }
+
+        function aiMove() {
+            updateTurnStatus();
+            $('#loading-status').show();
+
+            if (!externalEngineWorker) {
+                initSuishoPetite().then(() => {
+                    requestSuishoPetiteMove();
+                }).catch(err => {
+                    console.error(err);
+                    $('#loading-status').hide();
+                    alert("外部エンジンの起動に失敗しました。ページを再読み込みして再試行してください。\n\n詳細: " + (err && err.message ? err.message : err));
+                });
+            } else {
+                requestSuishoPetiteMove();
+            }
+        }
+        async function initSuishoPetite() {
+            return new Promise((resolve, reject) => {
+                console.log("Initializing SuishoPetite (YaneuraOu WASM)...");
+                console.log("crossOriginIsolated:", window.crossOriginIsolated);
+                console.log("SharedArrayBuffer:", typeof SharedArrayBuffer);
+                if (!window.crossOriginIsolated || typeof SharedArrayBuffer === 'undefined') {
+                    reject(new Error("Cross-Origin Isolation (COOP/COEP) が有効ではありません。ページを再読み込みしてください。"));
+                    return;
+                }
+
+                externalEngineWorker = new Worker("yaneuraou-bridge.js");
+                var initTimeout = setTimeout(function () {
+                    if (externalEngineWorker) {
+                        externalEngineWorker.terminate();
+                        externalEngineWorker = null;
+                    }
+                    reject(new Error("外部エンジンの初期化がタイムアウトしました。"));
+                }, 15000);
+
+                externalEngineWorker.onmessage = function (e) {
+                    var line = e.data;
+                    if (typeof line !== "string") {
+                        console.log("Engine Message:", line);
+                        return;
+                    }
+                    console.log("Engine Output:", line);
+
+                    if (line === "engine-ready") {
+                        externalEngineWorker.postMessage("usi");
+                    } else if (line.startsWith("engine-error:")) {
+                        clearTimeout(initTimeout);
+                        if (externalEngineWorker) {
+                            externalEngineWorker.terminate();
+                            externalEngineWorker = null;
+                        }
+                        reject(new Error(line));
+                    } else if (line === "usiok") {
+                        externalEngineWorker.postMessage("setoption name Threads value " + (navigator.hardwareConcurrency || 4));
+                        externalEngineWorker.postMessage("setoption name USI_Hash value 128");
+                        externalEngineWorker.postMessage("isready");
+                    } else if (line === "readyok") {
+                        clearTimeout(initTimeout);
+                        $('#loading-status').hide();
+                        resolve();
+                    } else if (line.startsWith("bestmove")) {
+                        $('#loading-status').hide();
+                        var moveStr = line.split(" ")[1];
+                        if (moveStr && moveStr !== "(none)") executeExternalMove(moveStr);
+                    }
+                };
+
+                externalEngineWorker.onerror = function (err) {
+                    console.error("Worker Error:", err);
+                    clearTimeout(initTimeout);
+                    if (externalEngineWorker) {
+                        externalEngineWorker.terminate();
+                        externalEngineWorker = null;
+                    }
+                    reject(err);
+                };
+            });
+        }
+        function requestSuishoPetiteMove() {
+            var sfen = getSFEN();
+            console.log("Requesting move for SFEN:", sfen);
+            externalEngineWorker.postMessage("position sfen " + sfen);
+            externalEngineWorker.postMessage("go depth " + aiEngineDepth);
+        }
+
+        function getSFEN() {
+            var sfen = "";
+            for (var r = 0; r < 9; r++) {
+                var empty = 0;
+                for (var c = 0; c < 9; c++) {
+                    var p = board[r][c];
+                    if (!p) { empty++; }
+                    else {
+                        if (empty > 0) { sfen += empty; empty = 0; }
+                        var sym = p.type;
+                        if (p.promoted) sym = "+" + sym;
+                        sfen += (p.owner === 'sente' ? sym.toUpperCase() : sym.toLowerCase());
+                    }
+                }
+                if (empty > 0) sfen += empty;
+                if (r < 8) sfen += "/";
+            }
+            sfen += (currentTurn === 'sente' ? " b " : " w ");
+
+            function handStr(hand) {
+                var counts = {};
+                hand.forEach(p => { counts[p.type] = (counts[p.type] || 0) + 1; });
+                var res = "";
+                ['R', 'B', 'G', 'S', 'N', 'L', 'P'].forEach(t => {
+                    if (counts[t]) {
+                        if (counts[t] > 1) res += counts[t];
+                        res += t;
+                    }
+                });
+                return res;
+            }
+            var h = handStr(senteHand).toUpperCase() + handStr(goteHand).toLowerCase();
+            sfen += (h === "" ? "-" : h) + " 1";
+            return sfen;
+        }
+
+        function executeExternalMove(moveStr) {
+            console.log("Executing external engine move:", moveStr);
+            if (moveStr.includes("*")) { // Drop move: P*5e
+                var type = moveStr[0].toUpperCase();
+                var file = 9 - parseInt(moveStr[2]);
+                var rank = moveStr.charCodeAt(3) - 97; // a=0, b=1...
+                var hand = (currentTurn === 'sente' ? senteHand : goteHand);
+                var idx = hand.findIndex(p => p.type === type && !p.promoted);
+                if (idx > -1) {
+                    var p = hand[idx];
+                    board[rank][file] = p;
+                    hand.splice(idx, 1);
+                    kifu.push(getDropNotation(p, rank, file));
+                }
+            } else { // Normal move: 7g7f
+                var sc = 9 - parseInt(moveStr[0]);
+                var sr = moveStr.charCodeAt(1) - 97;
+                var dc = 9 - parseInt(moveStr[2]);
+                var dr = moveStr.charCodeAt(3) - 97;
+                var promote = moveStr.length > 4 && moveStr[4] === "+";
+
+                var p = board[sr][sc];
+                if (board[dr][dc]) {
+                    var cap = board[dr][dc];
+                    cap.owner = currentTurn;
+                    cap.promoted = false;
+                    (currentTurn === 'sente' ? senteHand : goteHand).push(cap);
+                }
+                if (promote) p.promoted = true;
+                board[dr][dc] = p;
+                board[sr][sc] = null;
+                kifu.push(getMoveNotation(p, dr, dc));
+            }
+            finalizeTurn();
+        }
+
+        function executeAIMove(m) {
+            if (m.type === 'move') {
+                var p = board[m.sr][m.sc];
+                var opp = (userTurn === 'sente' ? 'gote' : 'sente');
+                if (board[m.dr][m.dc]) { var cap = board[m.dr][m.dc]; cap.owner = opp; cap.promoted = false; (opp === 'sente' ? senteHand : goteHand).push(cap); }
+                if (m.promote) p.promoted = true; board[m.dr][m.dc] = p; board[m.sr][m.sc] = null;
+                kifu.push(getMoveNotation(p, m.dr, m.dc));
+            } else {
+                var h = (userTurn === 'sente' ? goteHand : senteHand); var p = h[m.handIndex]; board[m.r][m.c] = p; h.splice(m.handIndex, 1);
+                kifu.push(getDropNotation(p, m.r, m.c));
+            }
+            finalizeTurn();
+        }
+
+        function getMoveNotation(p, dr, dc) {
+            var files = "987654321";
+            var ranks = "一二三四五六七八九";
+            return (p.owner === 'sente' ? '▲' : '△') + files[dc] + ranks[dr] + getPieceSymbol(p);
+        }
+
+        function getDropNotation(p, r, c) {
+            var files = "987654321";
+            var ranks = "一二三四五六七八九";
+            return (currentTurn === 'sente' ? '▲' : '△') + files[c] + ranks[r] + getPieceSymbol(p) + '打';
+        }
+
+        function aiSearch(limit) {
+            var start = performance.now(), s = getCurrentState(), bestMove = null, depth = 1;
+            var maxDepth = 8; // 最大探索深さ
+            while (performance.now() - start < limit && depth <= maxDepth) {
+                var res = alphabeta(s, depth, -Infinity, Infinity, true, start, limit);
+                if (res.move) bestMove = res.move;
+                depth++;
+            }
+            console.log('Search depth reached:', depth - 1);
+            return bestMove;
+        }
+
+        function alphabeta(s, depth, alpha, beta, maxing, start, limit) {
+            if (depth === 0 || performance.now() - start > limit || terminalState(s)) {
+                if (depth === 0) return quiescence(s, alpha, beta, maxing, 3);
+                return { value: evaluateStateAdvanced(s), move: null };
+            }
+
+            var player = maxing ? (userTurn === 'sente' ? 'gote' : 'sente') : userTurn;
+            var moves = generateAllMoves(s, player);
+            if (!moves.length) return { value: evaluateStateAdvanced(s), move: null };
+
+            moves = orderMoves(s, moves, player);
+
+            var bestMove = null;
+            if (maxing) {
+                var maxV = -Infinity;
+                for (var m of moves) {
+                    var res = alphabeta(applyMove(s, m), depth - 1, alpha, beta, false, start, limit);
+                    if (res.value > maxV) { maxV = res.value; bestMove = m; }
+                    alpha = Math.max(alpha, maxV);
+                    if (beta <= alpha) break;
+                    if (performance.now() - start > limit) break;
+                }
+                return { value: maxV, move: bestMove };
+            } else {
+                var minV = Infinity;
+                for (var m of moves) {
+                    var res = alphabeta(applyMove(s, m), depth - 1, alpha, beta, true, start, limit);
+                    if (res.value < minV) { minV = res.value; bestMove = m; }
+                    beta = Math.min(beta, minV);
+                    if (beta <= alpha) break;
+                    if (performance.now() - start > limit) break;
+                }
+                return { value: minV, move: bestMove };
+            }
+        }
+
+        function quiescence(s, alpha, beta, maxing, depth) {
+            if (depth === 0) return { value: evaluateStateAdvanced(s), move: null };
+
+            var standPat = evaluateStateAdvanced(s);
+            if (standPat >= beta && maxing) return { value: beta, move: null };
+            if (standPat <= alpha && !maxing) return { value: alpha, move: null };
+
+            if (maxing) alpha = Math.max(alpha, standPat);
+            else beta = Math.min(beta, standPat);
+
+            var player = maxing ? (userTurn === 'sente' ? 'gote' : 'sente') : userTurn;
+            var moves = generateAllMoves(s, player).filter(m => m.type === 'move' && s.board[m.dr][m.dc]);
+
+            for (var m of moves) {
+                var res = quiescence(applyMove(s, m), alpha, beta, !maxing, depth - 1);
+                if (maxing) {
+                    alpha = Math.max(alpha, res.value);
+                    if (beta <= alpha) break;
+                } else {
+                    beta = Math.min(beta, res.value);
+                    if (beta <= alpha) break;
+                }
+            }
+
+            return { value: maxing ? alpha : beta, move: null };
+        }
+
+        function orderMoves(s, moves, player) {
+            return moves.sort((a, b) => {
+                var scoreA = 0, scoreB = 0;
+
+                if (a.type === 'move' && s.board[a.dr][a.dc]) {
+                    var key = s.board[a.dr][a.dc].type + (s.board[a.dr][a.dc].promoted ? 'P' : '');
+                    scoreA += (pieceValues[key] || pieceValues[s.board[a.dr][a.dc].type]) / 10;
+                }
+                if (b.type === 'move' && s.board[b.dr][b.dc]) {
+                    var key = s.board[b.dr][b.dc].type + (s.board[b.dr][b.dc].promoted ? 'P' : '');
+                    scoreB += (pieceValues[key] || pieceValues[s.board[b.dr][b.dc].type]) / 10;
+                }
+
+                var nsA = applyMove(s, a);
+                var nsB = applyMove(s, b);
+                if (isInCheck(nsA.board, player === 'sente' ? 'gote' : 'sente')) scoreA += 5000;
+                if (isInCheck(nsB.board, player === 'sente' ? 'gote' : 'sente')) scoreB += 5000;
+
+                return scoreB - scoreA;
+            });
+        }
+
+        // 強化された評価関数
+        function evaluateStateAdvanced(s) {
+            var ev = 0;
+
+            // 駒の価値と位置評価
+            for (var r = 0; r < 9; r++) for (var c = 0; c < 9; c++) if (s.board[r][c]) {
+                var p = s.board[r][c];
+                var key = p.type + (p.promoted ? 'P' : '');
+                var v = pieceValues[key] || pieceValues[p.type];
+
+                // 位置ボーナス
+                if (positionBonus[p.type]) {
+                    var bonusRow = p.owner === 'sente' ? r : 8 - r;
+                    v += positionBonus[p.type][bonusRow][c];
+                }
+
+                if (p.type === 'K') {
+                    var centerDist = Math.abs(c - 4);
+                    v += centerDist * 50; // 玉は中央から離れるほど安全とみなす
+                }
+
+                ev += (p.owner === 'gote' ? 1 : -1) * v;
+            }
+
+            // 持ち駒の評価
+            s.goteHand.forEach(p => ev += pieceValues[p.type]);
+            s.senteHand.forEach(p => ev -= pieceValues[p.type]);
+
+            // 王手ボーナス
+            if (isInCheck(s.board, 'sente')) ev += 3000;
+            if (isInCheck(s.board, 'gote')) ev -= 3000;
+
+            var senteMoves = generateAllMoves(s, 'sente').length;
+            var goteMoves = generateAllMoves(s, 'gote').length;
+            ev += (goteMoves - senteMoves) * 5;
+
+            return userTurn === 'sente' ? ev : -ev;
+        }
+
+        function terminalState(s) {
+            var player = s.currentTurn;
+            var moves = generateAllMoves(s, player);
+            return moves.length === 0;
+        }
+        function generateMovesForPlayer(s, player) {
+            var ns = cloneState(s);
+            ns.currentTurn = player;
+            return generateAllMoves(ns, player);
+        }
+        function getCurrentState() { return { board: cloneBoard(board), senteHand: cloneHand(senteHand), goteHand: cloneHand(goteHand), currentTurn }; }
+        function cloneBoard(b) { return b.map(row => row.map(p => p ? Object.assign({}, p) : null)); }
+        function cloneHand(h) { return h.map(p => Object.assign({}, p)); }
+        function cloneState(s) { return { board: cloneBoard(s.board), senteHand: cloneHand(s.senteHand), goteHand: cloneHand(s.goteHand), currentTurn: s.currentTurn }; }
+        function applyMove(s, m) {
+            var ns = cloneState(s);
+            if (m.type === 'move') {
+                var p = ns.board[m.sr][m.sc];
+                if (ns.board[m.dr][m.dc]) { var cap = ns.board[m.dr][m.dc]; cap.owner = s.currentTurn; cap.promoted = false; (s.currentTurn === 'sente' ? ns.senteHand : ns.goteHand).push(cap); }
+                if (m.promote) p.promoted = true; ns.board[m.dr][m.dc] = p; ns.board[m.sr][m.sc] = null;
+            } else {
+                var h = (s.currentTurn === 'sente' ? ns.senteHand : ns.goteHand); ns.board[m.r][m.c] = h[m.handIndex]; h.splice(m.handIndex, 1);
+            }
+            return ns;
+        }
+        function generateAllMoves(s, p) {
+            var ms = [];
+            for (var r = 0; r < 9; r++) for (var c = 0; c < 9; c++) if (s.board[r][c] && s.board[r][c].owner === p) {
+                getLegalMoves(r, c, s.board).forEach(m => {
+                    var base = { type: 'move', sr: r, sc: c, dr: m.r, dc: m.c };
+                    var promotable = (s.board[r][c].type !== 'K' && s.board[r][c].type !== 'G' && !s.board[r][c].promoted && ((p === 'sente' && m.r <= 2) || (p === 'gote' && m.r >= 6)));
+
+                    [true, false].forEach(promo => {
+                        if (promo && !promotable) return;
+                        var ns = applyMove(s, Object.assign({}, base, { promote: promo }));
+                        if (!isInCheck(ns.board, p)) ms.push(Object.assign({}, base, { promote: promo }));
+                    });
+                });
+            }
+            var hand = (p === 'sente' ? s.senteHand : s.goteHand);
+            hand.forEach((pi, i) => {
+                for (var r = 0; r < 9; r++) for (var c = 0; c < 9; c++) {
+                    if (!s.board[r][c]) {
+                        if (pi.type === 'P' && !pi.promoted) {
+                            var nifu = false;
+                            for (var ir = 0; ir < 9; ir++) { if (s.board[ir][c] && s.board[ir][c].type === 'P' && !s.board[ir][c].promoted && s.board[ir][c].owner === p) { nifu = true; break; } }
+                            if (nifu) continue;
+                        }
+                        if ((pi.type === 'P' || pi.type === 'L') && (r === (p === 'sente' ? 0 : 8))) continue;
+                        if (pi.type === 'N' && (r <= (p === 'sente' ? 1 : 6))) continue;
+
+                        var mv = { type: 'drop', handIndex: i, r, c };
+                        var ns = applyMove(s, mv);
+                        if (!isInCheck(ns.board, p)) {
+                            if (pi.type === 'P' && !pi.promoted && isInCheck(ns.board, p === 'sente' ? 'gote' : 'sente')) {
+                                if (generateAllMoves(ns, p === 'sente' ? 'gote' : 'sente').length === 0) continue;
+                            }
+                            ms.push(mv);
+                        }
+                    }
+                }
+            });
+            return ms;
+        }
+
+        function highlightLegalMoves() { clearHighlights(); if (!selected) return; $('#cell-' + selected.r + '-' + selected.c).addClass('selected'); getFilteredLegalMoves(selected.r, selected.c).forEach(m => $('#cell-' + m.r + '-' + m.c).addClass('legal')); }
+        function clearHighlights() { $('#board td').removeClass('selected legal'); }
+        function updateCursorHighlight() { $('#board td').removeClass('cursor'); $('#cell-' + currentCursor.r + '-' + currentCursor.c).addClass('cursor'); }
+
+        $('#start-game').click(function () {
+            aiEngineDepth = parseInt($('#ai-level').val(), 10);
+            userTurn = $('#user-side').val();
+            currentTurn = 'sente';
+            $('#setup').hide(); $('h1, #game-container, #info, #turn-status').show();
+            initBoard(); renderBoard(); renderHands(); updateEvaluation(); updateKifu(); updateTurnStatus();
+            if (userTurn !== 'sente') setTimeout(aiMove, 500);
+        });
+    </script>
+</body>
+
+</html>
